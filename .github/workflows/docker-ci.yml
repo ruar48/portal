@@ -1,0 +1,44 @@
+name: docker-ci
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    env:
+      APP_ENV: testing
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Prepare testing env
+        run: cp .env.testing .env
+
+      - name: Build images
+        run: docker compose build
+
+      - name: Start services
+        run: docker compose up -d postgres app
+
+      - name: Wait for postgres
+        run: |
+          for i in {1..30}; do
+            docker compose exec -T postgres pg_isready -U portal -d portal_test && break
+            sleep 2
+          done
+
+      - name: Install app key and run migrations
+        run: |
+          docker compose exec -T app php artisan key:generate --force
+          docker compose exec -T app php artisan migrate --env=testing --force
+
+      - name: Run tests
+        run: docker compose exec -T app php artisan test --env=testing
+
+      - name: Build production image target
+        run: docker build --target runtime -f docker/app/Dockerfile -t portal-app:ci .

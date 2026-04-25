@@ -1,0 +1,29 @@
+services:
+  app:
+    env_file:
+      - .env.dev
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+      CONTAINER_ROLE: app-dev
+    volumes:
+      - ./:/var/www
+      - /var/www/vendor
+      - /var/www/node_modules
+    command: >
+      sh -lc "composer install --prefer-dist --no-interaction &&
+      php artisan key:generate --force &&
+      php-fpm -F"
+
+  nginx:
+    ports:
+      - "8080:80"
+
+  postgres:
+    env_file:
+      - .env.dev
+    ports:
+      - "5432:5432"
+
+  node:
+    profiles: []
